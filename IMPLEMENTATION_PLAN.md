@@ -88,11 +88,11 @@ No GPU needed. This model trains in seconds on a laptop.
 
 ## Part 3 — Data generation (YOUR domain — the real work)
 
-This is where your PD expertise carries the project. You need to run Genus → Innovus many times and **automatically extract the 26 numbers per run** into a table. The paper used 7 designs; you can start with fewer and grow.
+This is where your PD expertise carries the project. You need to run Genus → Innovus many times and **automatically extract the 26 numbers per run** into a table. The paper used only 7 designs — we are **not** limited to that. Aim for **15–20+ distinct designs** spanning tiny → large (see `SKY130_DATA_GUIDE.md`); more designs is the biggest lever for a model that generalizes.
 
 ### 3.1 Pick RTL designs and create configurations
 - Choose several open RTL designs (e.g. from OpenCores, or your own): a small ALU, a FIFO, an AES core, a RISC-V core, etc. Variety of size matters.
-- For each design, create ~multiple **configurations** by sweeping knobs. This is how the paper got 21 specs per design. Sweep things like:
+- For each design, create ~multiple **configurations** by sweeping knobs (this is how the paper got 21 specs per design). Adding designs generalizes better than adding configs of the same design, but configs are cheap extra rows. Sweep things like:
   - Target clock frequency (e.g. 100 / 200 / 500 / 800 MHz)
   - Target floorplan utilization (e.g. 60% / 70% / 80%)
   - I/O delay percentage
@@ -140,7 +140,7 @@ pr_fp_height_um,pr_fp_width_um,pr_leak_mw,pr_int_mw,pr_sw_mw,pr_tot_mw,
 pr_inst_count,route_inst_count
 ```
 
-**Milestone 1:** a clean `dataset.csv` with as many rows as you can generate (aim for the paper's ~147, but even 30–50 lets you build the whole pipeline).
+**Milestone 1:** a clean `dataset.csv` with as many rows as you can generate. The paper's 147 is a floor, not a target — more designs/configs is better. Even 30–50 rows lets you build the whole pipeline first, then scale up. (The included `make_sample_data.py` already produces a 900-row synthetic set across 20 designs so you can develop against realistic volume before real data exists.)
 
 ---
 
@@ -192,10 +192,10 @@ Reproduce the paper's "interactive tool": a small function/cell where you type i
 
 The paper is optimistic; here's what to watch:
 
-1. **Tiny dataset (147 rows, 26 columns).** High overfitting risk. Mitigations: keep the model small (as the paper does), use **k-fold cross-validation** to get an honest accuracy estimate rather than trusting one 20% split, and generate as many rows as you can.
+1. **Small dataset → overfitting risk.** The paper's 147 rows / 26 columns is very small. Since we're generating our own data, the primary mitigation is **more designs and more rows** (targeting 15–20+ designs, hundreds of rows). Also: keep the model small (as the paper does) and use **k-fold cross-validation** for an honest accuracy estimate rather than trusting one 20% split.
 2. **The paper's own weak spots:** it reports instance-count errors up to **-117%** and internal-power errors up to **-273%** on small designs — driven by underrepresentation in training data. Expect big misses on design types you have few examples of. Fix by adding more small-design rows.
 3. **Data leakage / inconsistency:** the biggest practical danger is *inconsistent extraction* — e.g. reporting worst-corner power for some runs and typical for others. Lock the exact report commands and corners across every run.
-4. **Reproducibility of the target definitions:** "route instance count" and "floorplan height/width" must be defined identically for all 147 rows. Document your exact `dbGet` queries.
+4. **Reproducibility of the target definitions:** "route instance count" and "floorplan height/width" must be defined identically for **every** row. Document your exact `dbGet` queries.
 5. **Predicting per-output vs. all-at-once:** the paper found the multi-output net less *stable*. If some outputs predict poorly, we can train separate models per output.
 6. **Abstract says Min-Max scaling, code uses StandardScaler.** We'll follow the code (StandardScaler); it's a minor choice.
 
@@ -213,8 +213,22 @@ The paper is optimistic; here's what to watch:
 
 ---
 
-## What I need from you to start building
+## Decisions made & current status
 
-- Confirm you want the **full reproduction** (data generation + ML), or just the **ML pipeline** first (I scaffold the notebook + a synthetic/sample CSV so you can plug in your real data later).
-- Which RTL designs / PDK you have access to (affects the TCL extraction specifics).
-- Whether you want the ML in a **Jupyter notebook** (best for learning, step-by-step) or a plain **Python script**.
+Settled:
+- **Scope:** ML pipeline first, using synthetic sample data, then plug in real data. ✅ built.
+- **Format:** Jupyter notebook (`postroute_prediction.ipynb`). ✅ built.
+- **Toolchain / PDK:** Cadence Genus + Innovus on **sky130**. Extraction recipe in `SKY130_DATA_GUIDE.md`. ✅ documented.
+- **Dataset scope:** not limited to the paper — targeting 15–20+ designs. `make_sample_data.py` generates a 900-row / 20-design synthetic set. ✅ built.
+- **Version control:** pushed to GitHub (public, PDF excluded) — `postroute-ml-prediction`. ✅ done.
+
+Done so far (all in the repo):
+- `SETUP.md`, `requirements.txt` — environment
+- `make_sample_data.py`, `dataset.csv` — synthetic data (20 designs, 900 rows)
+- `postroute_prediction.ipynb` — full ML pipeline
+- `SKY130_DATA_GUIDE.md` — real data generation recipe
+
+Remaining / next up:
+- Run `sudo apt install python3.12-venv python3-pip`, then `pip install -r requirements.txt`, and execute the notebook end-to-end to confirm.
+- (Optional, offered) `extract_row.py` parser + `sweep.sh` to make real multi-design data generation turnkey.
+- Generate the **real** sky130 dataset and replace `dataset.csv`.
