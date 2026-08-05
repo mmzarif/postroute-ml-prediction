@@ -1,0 +1,12 @@
+# ML pipeline dependencies for the post-route prediction project.
+# Install into a virtual environment (see SETUP.md).
+numpy
+pandas
+scikit-learn
+matplotlib
+seaborn
+joblib
+jupyter
+# Optional — only needed for the tree-model comparison (Part 4.7):
+xgboost
+lightgbm
